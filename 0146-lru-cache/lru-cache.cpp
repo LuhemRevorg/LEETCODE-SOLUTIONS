@@ -1,5 +1,5 @@
 class LRUCache {
-    class DLL {
+    struct DLL {
         int val;
         int key;
         DLL* prev;
@@ -9,21 +9,19 @@ class LRUCache {
 
         DLL(int val, int key): val{val}, key{key}, prev{nullptr}, next{nullptr} {}
         DLL(int val, int key, DLL* prev, DLL* next): val{val}, key{key}, prev{prev}, next{next} {}
-        
-        ~DLL() {delete next;}
 
     };
 
     size_t capacity;
-    DLL* front;
-    DLL* back;
-    std::unordered_map<int, DLL*> store;
+    std::unique_ptr<DLL> front;
+    std::unique_ptr<DLL> back;
+    std::unordered_map<int, std::unique_ptr<DLL>> store;
 
     void add_to_front(DLL* node) {
         node->next = front->next;
         node->next->prev = node;
-        node->prev = front;
-        front->next = node;
+        node->prev = front.get();
+        front.get()->next = node;
     }
 
     void move_to_front(DLL* node) {
@@ -36,26 +34,26 @@ class LRUCache {
     }
 
     void expire() {
-        DLL* tmp = back->prev;
-        back->prev = tmp->prev;
-        back->prev->next = back;
-        store.erase(tmp->key);
-        tmp->next = nullptr;
-        delete tmp;
+        DLL* tmp = back.get()->prev;
+        back.get()->prev = tmp->prev;
+        back.get()->prev->next = back.get();
+        int k = tmp->key;
+        store.erase(k);
     }
 
 public:
-    LRUCache(int capacity) : capacity{(size_t)capacity}, front{new DLL(-1, -1)}, back{new DLL(-1, -1)} {
-        front->next = back;
-        back->prev = front;
+    LRUCache(int capacity) : capacity{(size_t)capacity}, front{std::make_unique<DLL>(1,-1)}, back{std::make_unique<DLL>(1,-1)} {
+        front.get()->next = back.get();
+        back.get()->prev = front.get();
+        store.reserve(capacity / 2);
     }
     
     int get(int key) {
         auto it = store.find(key);
         
         if (it != store.end()) {
-            move_to_front(it->second);
-            return it->second->val;
+            move_to_front(it->second.get());
+            return it->second.get()->val;
         }
 
         return -1;
@@ -65,20 +63,18 @@ public:
         auto it = store.find(key);
 
         if (it != store.end()) {
-            move_to_front(it->second);
-            it->second->val = value;
+            move_to_front(it->second.get());
+            it->second.get()->val = value;
             return; // early return
         }
         if (store.size() == capacity) expire();
         
-        auto tmp = new DLL(value, key);
-        add_to_front(tmp);
-        store[key] = tmp;
+        store[key] = std::make_unique<DLL>(value, key);;
+        add_to_front(store[key].get());
+        
     }
 
-    ~LRUCache() {
-        delete front;
-    }
+
 };
 
 /**
